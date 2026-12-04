@@ -1463,15 +1463,12 @@ native build the same way the x86_64 build works today.
 
 ### Code-signed and notarized macOS / Windows builds
 
-**macOS: wired up, waiting on the certificate.** The release workflow
-signs every macOS bundle inside-out with a Developer ID identity and the
-hardened runtime, notarizes each artifact with Apple, and staples the
-ticket before publishing — see
-[`.github/signing/README.md`](.github/signing/README.md) for the exact
-setup. It activates the moment the six repository secrets are set; until
-then builds fall back to the previous ad-hoc signature, so nothing about
-the pipeline depends on the account existing. The remaining blocker is
-the Apple Developer Program membership ($99/year).
+**macOS: signed and notarized since [v1.3.2](https://github.com/pacnpal/floppybootcd/releases/tag/v1.3.2).**
+The release workflow signs the arm64, x86_64, and universal2 app bundles
+with Developer ID and the hardened runtime, submits them to Apple for
+notarization, and staples the tickets before publishing. Tagged releases
+fail the build if any required signing or notarization credential is
+missing. See [the signing setup](.github/signing/README.md) for details.
 
 **Windows: still unsigned**, which is why the SmartScreen note above
 stands. An EV code-signing certificate runs ~$300/year. On the table if
