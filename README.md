@@ -43,8 +43,8 @@ each OS work too. Older versions need [install from source](#install-from-source
 | `macos-x86_64` | macOS on Intel | **macOS 13 (Ventura)** | Built on macOS 15 (Intel) against the macOS 13.0 SDK |
 | `windows-x86_64` | Windows on Intel/AMD x86_64 | **Windows 10 1809** (Oct 2018) | Native build; runs on Windows 10, 11, Server 2019/2022/2025 |
 | `windows-arm64` | Windows on ARM (Surface Pro X / Surface Pro 9+ / Snapdragon X / Copilot+ PCs) | **Windows 11 22H2** | Native ARM64 PyInstaller bundle; the bundled xorriso is the x86_64 build, run via Windows 11's built-in x64 emulator |
-| `linux-x86_64` | Linux on Intel/AMD x86_64 | **glibc 2.35** (Ubuntu 22.04, Debian 12, Fedora 36+, Raspberry Pi OS Bookworm) | Built on Ubuntu 22.04. RHEL/Rocky/Alma 9 ship glibc 2.34 and the prebuilt won't load — install from source via uv. |
-| `linux-arm64` | Linux on aarch64 — Raspberry Pi 3/4/5/CM3+/CM4/Zero 2 W (64-bit OS), AWS Graviton, Ampere Altra, Apple Silicon under Linux, etc. | **glibc 2.39** (Ubuntu 24.04, Debian 13 Trixie, Fedora 40+, RHEL 10) | Built on Ubuntu 24.04. PySide6's manylinux_2_39_aarch64 wheel pins this floor — for older ARM64 distros (Raspberry Pi OS Bookworm, glibc 2.36) install from source via uv (PySide6 comes from [piwheels](https://www.piwheels.org/)) |
+| `linux-x86_64` | Linux on Intel/AMD x86_64 | **glibc 2.35** (Ubuntu 22.04, Debian 12, Fedora 36+) | Built on Ubuntu 22.04. RHEL/Rocky/Alma 9 ship glibc 2.34 and the prebuilt won't load — install from source via uv. |
+| `linux-arm64` | Linux on aarch64 — Raspberry Pi 3/4/5/CM3+/CM4/Zero 2 W (64-bit OS), AWS Graviton, Ampere Altra, Apple Silicon under Linux, etc. | **glibc 2.39** (Ubuntu 24.04, Debian 13 Trixie, Fedora 40+, RHEL 10) | Built on Ubuntu 24.04. The bundle does not run on older ARM64 distros such as Raspberry Pi OS Bookworm (glibc 2.36). |
 
 **Not yet supported:** 32-bit Windows (Win32), 32-bit Linux (i686 /
 i386), 32-bit ARM Linux (armhf / armv7l, used by older Raspberry Pis and
@@ -226,22 +226,20 @@ xorriso it needs, so no extra system installs are required on a
 desktop-flavored distro. glibc baselines differ by arch:
 
 - **`linux-x86_64`** is built on Ubuntu 22.04 → **glibc 2.35**. Covers
-  Ubuntu 22.04+ (2.35+), Debian 12 (Bookworm, 2.36), Raspberry Pi OS
-  Bookworm (2.36), Fedora 36+ (2.35+), and most other modern distros.
+  Ubuntu 22.04+ (2.35+), Debian 12 (Bookworm, 2.36), and Fedora 36+
+  (2.35+) on x86_64.
   Does **not** cover RHEL/Rocky/Alma 9 (glibc 2.34) — install from
   source via `uv` on that family. glibc is forward-compatible only,
   so a binary linked against 2.35 won't load on 2.34.
 - **`linux-arm64`** is built on Ubuntu 24.04 → **glibc 2.39**. This
   floor is set by upstream PySide6's `manylinux_2_39_aarch64` wheel —
   the wheel won't install on older glibc, so we can't build against
-  it. Covers Ubuntu 24.04+ (2.39), Debian 13 Trixie+ (2.40), Fedora 40+
-  (2.39), RHEL 10. **Does not cover Raspberry Pi OS Bookworm** (glibc
-  2.36); on that distro install from source via `uv`, which uses
-  [piwheels](https://www.piwheels.org/) for PySide6.
+  it. Meets the glibc requirement on Ubuntu 24.04+ (2.39), Debian 13
+  Trixie (2.41), Fedora 40+ (2.39), and RHEL 10. **Raspberry Pi OS
+  Bookworm** (glibc 2.36) cannot run this bundle.
 
-Older distros (Ubuntu 20.04, Debian 11, RHEL 8, Raspberry Pi OS
-Bullseye) won't load the prebuilt either way — install from source via
-`uv` instead. See [Roadmap](#roadmap) for the long-term plan.
+On an older distro, the prebuilt will not load. A source install
+still needs a compatible PySide6 build. See [Roadmap](#roadmap).
 
 If `./floppybootcd` complains about a missing X/Wayland library on a
 minimal distro, install the typical desktop runtime (`libxkbcommon`,
@@ -252,13 +250,13 @@ minimal distro, install the typical desktop runtime (`libxkbcommon`,
 | Pi model | CPU | Recommended OS | Prebuilt binary works? |
 |----------|-----|----------------|------------------------|
 | Pi 5, CM5 | Cortex-A76 (ARMv8.2-A) | Raspberry Pi OS 64-bit, Trixie+ | `linux-arm64` ✅ |
-| Pi 5, CM5 | Cortex-A76 | Raspberry Pi OS 64-bit, Bookworm | ❌ — glibc 2.36 < 2.39; install from source |
+| Pi 5, CM5 | Cortex-A76 | Raspberry Pi OS 64-bit, Bookworm | ❌ — glibc 2.36 < 2.39 |
 | Pi 4, 400, CM4 | Cortex-A72 | Raspberry Pi OS 64-bit, Trixie+ | `linux-arm64` ✅ |
-| Pi 4, 400, CM4 | Cortex-A72 | Raspberry Pi OS 64-bit, Bookworm | ❌ — glibc 2.36 < 2.39; install from source |
+| Pi 4, 400, CM4 | Cortex-A72 | Raspberry Pi OS 64-bit, Bookworm | ❌ — glibc 2.36 < 2.39 |
 | Pi 3, 3+, CM3, CM3+, Zero 2 W | Cortex-A53 | Raspberry Pi OS 64-bit | depends on Pi OS release (see above) |
 | Pi 2 v1.2 | Cortex-A53 (can run 64-bit) | Raspberry Pi OS 64-bit | depends on Pi OS release (see above) |
-| Pi 2 v1.1 | Cortex-A7 (ARMv7, 32-bit only) | Raspberry Pi OS 32-bit | ❌ no armhf prebuilt — install from source |
-| Pi 1, Zero, Zero W, CM1 | ARM1176JZF-S (ARMv6, 32-bit only) | Raspberry Pi OS 32-bit | ❌ no armv6/armhf prebuilt — install from source |
+| Pi 2 v1.1 | Cortex-A7 (ARMv7, 32-bit only) | Raspberry Pi OS 32-bit | ❌ no armhf prebuilt |
+| Pi 1, Zero, Zero W, CM1 | ARM1176JZF-S (ARMv6, 32-bit only) | Raspberry Pi OS 32-bit | ❌ no armv6/armhf prebuilt |
 
 The `linux-arm64` prebuilt requires **glibc 2.39+** because that's
 what upstream PySide6's `manylinux_2_39_aarch64` wheel demands. The
@@ -268,26 +266,17 @@ quick way to check on your Pi:
 ldd --version | head -1
 ```
 
-If it prints `ldd (Debian GLIBC ...) 2.39` or higher, you can run the
-prebuilt. Bookworm (`2.36`) and earlier need install-from-source via
-`uv`:
+On 64-bit Raspberry Pi OS, a result of **2.39 or newer** meets the
+bundle's glibc requirement. Use the `linux-arm64` download on a compatible
+64-bit release such as Trixie. Bookworm (2.36) and earlier are below
+the bundle's minimum.
 
-```bash
-sudo apt install xorriso
-curl -LsSf https://astral.sh/uv/install.sh | sh
-# Open a new shell so PATH picks up uv, then:
-uv tool install git+https://github.com/pacnpal/floppybootcd
-floppybootcd
-```
-
-That route uses [piwheels](https://www.piwheels.org/) automatically
-for PySide6, which is built per Pi OS release with the right glibc.
-
-For **32-bit Raspberry Pis** (Pi 1, Zero, Zero W, Pi 2 v1.1, Pi Zero 2
-W on a 32-bit Pi OS), no prebuilt is available — there is no upstream
-PySide6 wheel for armhf. Install from source via `uv` and hope
-piwheels has a wheel for your Pi OS version. See
-[Roadmap](#roadmap) for the long-term armhf plan.
+A source install still needs PySide6. [piwheels does not serve 64-bit
+Raspberry Pi OS](https://www.piwheels.org/faq.html)
+and [has no PySide6 wheels](https://www.piwheels.org/project/pyside6/).
+PyPI can resolve older ARM64 PySide6 wheels for Bookworm, but we have
+not verified that FloppyBootCD runs with them. There is no 32-bit
+Raspberry Pi OS bundle; see [Roadmap](#roadmap).
 
 ---
 
@@ -1409,10 +1398,9 @@ issue.
 
 The `linux-arm64` prebuilt requires **glibc 2.39** because that's what
 PySide6's `manylinux_2_39_aarch64` wheel demands. This excludes
-Raspberry Pi OS Bookworm (glibc 2.36) and any older distro. Users on
-those distros can install from source via `uv`, which pulls PySide6
-from [piwheels](https://www.piwheels.org/) where the wheels are built
-against the local distro's glibc.
+Raspberry Pi OS Bookworm (glibc 2.36) and older releases. A source
+install on those releases still needs a compatible PySide6 build;
+piwheels does not provide one.
 
 A path to a more permissive prebuilt: rebuild PySide6 from source on
 Ubuntu 22.04 (glibc 2.35) in CI. Cost: 2-4 hours of CI per release.
@@ -1425,16 +1413,11 @@ no realistic path to one without building Qt + PySide6 from source.
 
 - `xorriso` for armhf is easy (`apt install xorriso` on 32-bit Pi OS).
 - `PyInstaller` for armhf works fine under QEMU emulation in CI.
-- `PySide6` is the blocker. [piwheels](https://www.piwheels.org/) ships
-  armhf PySide6 wheels intermittently, tied to specific Raspberry Pi
-  OS versions (so a wheel built for Bookworm won't necessarily install
-  on Bullseye), and not for every PySide6 release.
+- `PySide6` is the blocker. Neither PyPI nor piwheels provides an
+  armhf wheel for it.
 
-Realistic path: a `linux-armhf` artifact built per Raspberry Pi OS
-version inside a QEMU `arm/v7` container, pulling PySide6 from
-piwheels. Each build is slow (10-30 min) and brittle. On the table if
-the demand exists; otherwise armhf users should install from source
-via `uv` and accept whatever PySide6 piwheels has for their Pi OS.
+An armhf bundle would need its own compatible Qt and PySide6 build.
+There is no documented source-install path for 32-bit Raspberry Pi OS.
 
 ### 32-bit Windows (Win32) and 32-bit x86 Linux (i686 / i386)
 
@@ -1446,7 +1429,7 @@ install base.
 
 If you specifically need 32-bit, the install-from-source path with
 `uv` works as long as you have a 32-bit PySide6 wheel from somewhere
-(piwheels for Linux, or a custom build).
+(for example, from a custom build).
 
 ### Native Windows ARM64 xorriso
 
