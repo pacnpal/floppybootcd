@@ -410,10 +410,12 @@
         </thead>
         <tbody id="dl-body">
           <tr><td colspan="4" style="text-align:center; padding:20px;">
-            <span class="blink">[ contacting GitHub ... ]</span>
+            Automatic downloads need JavaScript. Use the direct download link below.
           </td></tr>
         </tbody>
       </table>
+
+      <p><a href="https://www.postbeep.net/projects/floppybootcd/">Browse direct downloads on POSTBEEP.NET</a></p>
 
       <p style="margin-top:10px; font-size:12px;">
         <strong>Don't see your platform?</strong> 32-bit Windows, 32-bit
@@ -572,24 +574,24 @@ floppybootcd</code></pre>
     return (n/(1024*1024*1024)).toFixed(2) + " GB";
   }
 
-  // render returns true on success (release had at least one matching
-  // asset), false otherwise. Callers use the return value to decide
-  // whether a later data source (preloaded vs. fetched) is allowed to
-  // replace what's currently shown — we never overwrite a working
-  // download table with an error state.
-  function render(release) {
-    if (!release || !release.assets || release.assets.length === 0) {
+  function matchingDownload(assets, pattern) {
+    return assets.find(a => a && pattern.test(a.name) && a.browser_download_url);
+  }
+
+  // A refresh must preserve every download slot the current table covers.
+  function render(release, previousRelease) {
+    if (!release || !Array.isArray(release.assets) || release.assets.length === 0) {
       return false;
     }
 
-    // Pre-flight: count matches before touching the DOM so an
-    // incomplete release (e.g. fetched mid-upload) can't blow away a
-    // good preloaded render.
+    // Check actual platform/format slots, not the number of release assets.
     const matches = PLATFORMS.map(p => ({
       p,
-      asset: release.assets.find(a => p.match.test(a.name)),
+      asset: matchingDownload(release.assets, p.match),
     }));
     if (!matches.some(m => m.asset)) return false;
+    if (previousRelease && matches.some(({p, asset}) =>
+      !asset && matchingDownload(previousRelease.assets, p.match))) return false;
 
     document.getElementById("release-tag").textContent = release.tag_name || release.name || "latest";
     document.getElementById("ver-status").textContent = (release.tag_name || "?").replace(/^v/, "v");
@@ -654,7 +656,7 @@ floppybootcd</code></pre>
   })
     .then(r => r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status)))
     .then(release => {
-      if (render(release)) {
+      if (render(release, rendered ? PRELOADED : null)) {
         rendered = true;
       } else if (!rendered) {
         renderError();
