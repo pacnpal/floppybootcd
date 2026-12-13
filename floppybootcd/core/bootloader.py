@@ -192,27 +192,39 @@ class IsolinuxBackend(BootloaderBackend):
                 "",
             ]
 
+        # Different staged filenames can sanitize to the same internal label.
+        # Allocate labels once so DEFAULT and the menu rows name the same entry.
+        used = {"__disc_title__", "local", "reboot", "shutdown"}
+        labels = []
+        for idx in range(len(project.images)):
+            base = label = _safe_label(renamed[idx])
+            suffix = 2
+            while label.casefold() in used:
+                label = f"{base}_{suffix}"
+                suffix += 1
+            used.add(label.casefold())
+            labels.append(label)
+
         # Determine default
         default_label = None
         for idx, img in enumerate(project.images):
             if img.default:
-                default_label = _safe_label(renamed[idx])
+                default_label = labels[idx]
                 break
         if default_label is None and project.images:
-            default_label = _safe_label(renamed[0])
+            default_label = labels[0]
         if default_label:
             lines.insert(1, f"DEFAULT {default_label}")
 
         # Entries
         for idx, img in enumerate(project.images):
             target = renamed[idx]
-            lbl = _safe_label(target)
             display = img.display_label
             if img.hotkey and img.hotkey in display:
                 # Insert ^ before the hotkey character (first occurrence).
                 pos = display.find(img.hotkey)
                 display = display[:pos] + "^" + display[pos:]
-            lines.append(f"LABEL {lbl}")
+            lines.append(f"LABEL {labels[idx]}")
             if img.default:
                 lines.append("  MENU DEFAULT")
             lines.append(f"  MENU LABEL {display}")
