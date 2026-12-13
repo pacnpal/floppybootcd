@@ -339,6 +339,40 @@ class TestStageDedup:
         assert "boot.img" in names
         assert "boot_1.img" in names
 
+    @pytest.mark.parametrize("default_idx", [None, 0, 1, 2])
+    def test_stage_disambiguates_internal_labels(self, tmp_path, monkeypatch, default_idx):
+        sl_dir = self._stub_syslinux_dir(tmp_path)
+        monkeypatch.setattr(
+            syslinux_fetcher, "fetch_syslinux",
+            lambda version, progress=None: sl_dir,
+        )
+        # Both later filenames sanitize to the same label as the first.
+        names = ["tool-kit.img", "tool_kit.img", "tool+kit.img"]
+        images = []
+        for idx, name in enumerate(names):
+            src = tmp_path / name
+            src.write_bytes(bytes([idx]))
+            images.append(FloppyImage(
+                path=str(src), label=f"Utility {idx + 1}", default=idx == default_idx,
+            ))
+        iso_root = tmp_path / "iso"
+        IsolinuxBackend().stage(Project(images=images), iso_root)
+
+        cfg = (iso_root / "isolinux" / "isolinux.cfg").read_text()
+        entries = cfg.split("\nLABEL ")[1:]
+        ids = [entry.splitlines()[0] for entry in entries]
+        assert len(ids) == len(set(ids))
+        default = next(line[8:] for line in cfg.splitlines() if line.startswith("DEFAULT "))
+        selected = entries[ids.index(default)]
+        expected = names[0 if default_idx is None else default_idx]
+        assert f"  APPEND initrd=/images/{expected}" in selected.splitlines()
+        image_entries = [entry for entry in entries if "\n  APPEND initrd=" in entry]
+        assert len(image_entries) == len(names)
+        for idx, (name, entry) in enumerate(zip(names, image_entries)):
+            assert f"  MENU LABEL Utility {idx + 1}" in entry.splitlines()
+            assert f"  APPEND initrd=/images/{name}" in entry.splitlines()
+            assert (iso_root / "images" / name).read_bytes() == bytes([idx])
+
     def test_stage_writes_isolinux_cfg(self, tmp_path, monkeypatch):
         sl_dir = self._stub_syslinux_dir(tmp_path)
         monkeypatch.setattr(
