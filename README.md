@@ -18,9 +18,10 @@ and ISOs.
 
 Drop in your `.img` / `.ima` / `.vfd` / `.flp` / `.imz` files, give each one a menu label, hit Build,
 and get a CD that boots into a menu where you pick which floppy to load.
-Each image is loaded into RAM via MEMDISK and presented to the OS as if it
-were sitting in a real floppy drive — so DOS, Windows 9x, and other INT 13h
-operating systems boot exactly as they would from physical media.
+MEMDISK loads the selected image into RAM and exposes it as a BIOS disk.
+Writes to that emulated disk disappear on reset or power-off; they do not
+change the ISO or the original image. Save any files you want to keep to a
+separate, verified writable destination.
 
 ---
 
@@ -1114,9 +1115,12 @@ any configuration:
 | 1.44 MB 3.5" | 1,474,560 |
 | 2.88 MB 3.5" | 2,949,120 |
 
-Oversized "fat floppy" images (up to ~50 MB) are also supported — MEMDISK
-can present them as a floppy-shaped device, but boot time scales with
-size since the whole image is loaded into RAM.
+Extended and nonstandard images may boot, but size alone does not
+determine compatibility. MEMDISK tries to detect the disk type and
+geometry and may present an image as a hard disk rather than a floppy.
+Test a copy in the intended boot environment; the whole image must fit in
+available RAM. See the [MEMDISK manual](https://kernel.googlesource.com/pub/scm/boot/syslinux/syslinux/+/syslinux-6.03-pre14/doc/memdisk.txt)
+for supported geometries and detection options.
 
 **Output:** ISO 9660 + Joliet + Rock Ridge. Bootable on any machine with a
 BIOS-compatible CD drive (most pre-UEFI hardware, plus most UEFI machines
@@ -1265,9 +1269,11 @@ Syslinux Cache** and rebuild — the next build will re-download a fresh,
 complete set of modules.
 
 **Boots to "MEMDISK: image seems to have fractional end cylinder"**
-Your floppy image isn't a standard size. Usually harmless (MEMDISK falls
-back to treating it as a hard disk image), but if the OS complains, pad
-the image to exactly 1,474,560 bytes for 1.44 MB or 2,949,120 for 2.88 MB.
+MEMDISK's detected geometry does not account for the entire image. Check
+the source format and intended geometry before changing anything. Some
+valid extended floppy formats do not have a standard floppy size. Keep the
+original dump unchanged and test any geometry options or conversions on a
+copy; do not pad an unknown image to a standard size.
 
 **"Permission denied" reading optical device on Linux**
 Add yourself to the `cdrom` group:
@@ -1382,9 +1388,9 @@ At boot time:
 2. ISOLINUX loads `menu.c32` + libs and shows your menu
 3. You pick an entry; ISOLINUX loads `memdisk` with the floppy `.img` as
    its initrd
-4. MEMDISK installs INT 13h hooks so the OS sees the floppy image as a
-   real floppy drive (`A:`)
-5. The OS boots normally, fully unaware it's running off a CD
+4. MEMDISK installs INT 13h hooks to expose the RAM-backed image as a
+   floppy or hard disk, depending on detection.
+5. A compatible OS boots from that virtual disk.
 
 ---
 
