@@ -70,7 +70,7 @@ jobs:
           # Sanity check that the staged binary runs from outside its
           # original install dir. Launch it through cmd, not this MSYS2
           # shell: the app starts xorriso.exe from a plain Windows process,
-          # and since msys2-runtime 3.6 a child that loads the bundle's own
+          # and under msys2-runtime 3.6.12 a child that loads the bundle's own
           # copy of msys-2.0.dll from an MSYS2 parent (which already holds
           # /usr/bin/msys-2.0.dll) exits 127 without a word, even though
           # the same bundle runs fine from cmd. Capture first and fail on a
