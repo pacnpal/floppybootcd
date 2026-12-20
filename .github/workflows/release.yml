@@ -68,9 +68,17 @@ jobs:
                 [ -f "$dll" ] && cp -f "$dll" staging-xorriso/bin/
               done
           # Sanity check that the staged binary runs from outside its
-          # original install dir.
+          # original install dir. Launch it through cmd, not this MSYS2
+          # shell: the app starts xorriso.exe from a plain Windows process,
+          # and under msys2-runtime 3.6.12 a child that loads the bundle's own
+          # copy of msys-2.0.dll from an MSYS2 parent (which already holds
+          # /usr/bin/msys-2.0.dll) exits 127 without a word, even though
+          # the same bundle runs fine from cmd. Capture first and fail on a
+          # missing banner, so a pipe into head can't mask a bad exit.
           ls -la staging-xorriso/bin/
-          ./staging-xorriso/bin/xorriso.exe -version | head -3
+          out="$(cmd //c 'staging-xorriso\bin\xorriso.exe -version')"
+          printf '%s\n' "$out" | head -3
+          printf '%s\n' "$out" | grep -q '^GNU xorriso'
 
       - name: Upload Windows xorriso bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
