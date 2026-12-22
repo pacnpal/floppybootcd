@@ -556,13 +556,13 @@ floppybootcd</code></pre>
   const PRELOADED = /*BUILD_DATA_START*/ null /*BUILD_DATA_END*/;
   const REPO = "pacnpal/floppybootcd";
 
-  // Platform labels include the minimum supported OS version so the
+  // Platform labels include the minimum supported OS or glibc version so the
   // download table doubles as a compatibility hint. Versions match the
   // Supported Operating Systems table further down the page.
   // Linux ships four formats per arch:
   //   AppImage  — universal portable (any glibc >= matrix baseline)
-  //   .deb      — Debian / Ubuntu / Raspberry Pi OS
-  //   .rpm      — Fedora / RHEL / openSUSE
+  //   .deb      — compatible Debian / Ubuntu / Raspberry Pi OS releases
+  //   .rpm      — compatible RPM-based distributions
   //   .tar.gz   — raw bundle (advanced users / read-only filesystems)
   const PLATFORMS = [
     { label: "macOS 13+",       arch: "Universal (arm64 + x86_64)", match: /-macos-universal2\.zip$/ },
@@ -570,14 +570,14 @@ floppybootcd</code></pre>
     { label: "macOS 13+",       arch: "Intel",               match: /-macos-x86_64\.zip$/ },
     { label: "Windows 10/11",   arch: "x86_64",              match: /-windows-x86_64\.zip$/ },
     { label: "Windows 11",      arch: "ARM64",               match: /-windows-arm64\.zip$/ },
-    { label: "Linux AppImage",  arch: "x86_64",              match: /-linux-x86_64\.AppImage$/ },
-    { label: "Linux AppImage",  arch: "ARM64 / Raspberry Pi", match: /-linux-arm64\.AppImage$/ },
-    { label: "Debian / Ubuntu", arch: "x86_64 (amd64)",      match: /-linux-x86_64\.deb$/ },
-    { label: "Debian / Ubuntu", arch: "ARM64 / Raspberry Pi", match: /-linux-arm64\.deb$/ },
-    { label: "Fedora / RHEL",   arch: "x86_64",              match: /-linux-x86_64\.rpm$/ },
-    { label: "Fedora / RHEL",   arch: "ARM64 (aarch64)",     match: /-linux-arm64\.rpm$/ },
-    { label: "Linux tarball",   arch: "x86_64",              match: /-linux-x86_64\.tar\.gz$/ },
-    { label: "Linux tarball",   arch: "ARM64 / Raspberry Pi", match: /-linux-arm64\.tar\.gz$/ },
+    { label: "Linux AppImage",  arch: "x86_64 (glibc 2.35+)", match: /-linux-x86_64\.AppImage$/ },
+    { label: "Linux AppImage",  arch: "ARM64 (glibc 2.39+)" , match: /-linux-arm64\.AppImage$/ },
+    { label: "Linux DEB",       arch: "x86_64 (glibc 2.35+)", match: /-linux-x86_64\.deb$/ },
+    { label: "Linux DEB",       arch: "ARM64 (glibc 2.39+)" , match: /-linux-arm64\.deb$/ },
+    { label: "Linux RPM",       arch: "x86_64 (glibc 2.35+)", match: /-linux-x86_64\.rpm$/ },
+    { label: "Linux RPM",       arch: "ARM64 (glibc 2.39+)" , match: /-linux-arm64\.rpm$/ },
+    { label: "Linux tarball",   arch: "x86_64 (glibc 2.35+)", match: /-linux-x86_64\.tar\.gz$/ },
+    { label: "Linux tarball",   arch: "ARM64 (glibc 2.39+)" , match: /-linux-arm64\.tar\.gz$/ },
   ];
 
   function fmtBytes(n) {
