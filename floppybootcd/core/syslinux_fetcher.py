@@ -5,10 +5,14 @@ x86 boot blobs (they're target binaries, not host binaries).
 """
 from __future__ import annotations
 
+import gzip
 import shutil
 import ssl
+import stat
 import tarfile
+import tempfile
 import urllib.request
+import zlib
 from pathlib import Path
 from typing import Callable
 
@@ -60,9 +64,17 @@ def syslinux_tarball_url(version: str) -> str:
     )
 
 
+def _nonempty_file(path: Path) -> bool:
+    try:
+        info = path.stat()
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    return stat.S_ISREG(info.st_mode) and info.st_size > 0
+
+
 def have_syslinux_files(version: str) -> bool:
     d = syslinux_cache_dir(version)
-    return all((d / f).is_file() for f in REQUIRED_BIOS_FILES)
+    return all(_nonempty_file(d / f) for f in REQUIRED_BIOS_FILES)
 
 
 def _download_to(
@@ -94,6 +106,59 @@ def _download_to(
                     progress(label, min(1.0, read / total))
 
 
+class _InvalidSyslinuxArchive(RuntimeError):
+    """The archive is unreadable or lacks nonempty required BIOS members."""
+
+
+def _extract_modules(
+    archive: Path,
+    staging: Path,
+    progress: Callable[[str, float], None] | None,
+) -> None:
+    """Validate an archive and write only its required BIOS files to staging."""
+    if progress:
+        progress("Extracting syslinux modules...", -1.0)
+
+    needed = set(REQUIRED_BIOS_FILES)
+    found: set[str] = set()
+    try:
+        # Keep local filesystem errors distinct from malformed gzip/tar data.
+        # Streaming avoids reading the entire tarball into memory.
+        with archive.open("rb") as source, gzip.GzipFile(fileobj=source) as decoded:
+            with tarfile.open(fileobj=decoded, mode="r|") as tar:
+                for member in tar:
+                    if not member.isfile() or member.size <= 0:
+                        continue
+                    name = Path(member.name).name
+                    if name not in needed or name in found:
+                        continue
+                    # Ignore the non-BIOS variants under efi32/efi64.
+                    lower = member.name.lower()
+                    if "/efi32/" in lower or "/efi64/" in lower:
+                        continue
+                    f = tar.extractfile(member)
+                    if f is None:
+                        continue
+                    with f, (staging / name).open("wb") as out:
+                        shutil.copyfileobj(f, out)
+                    found.add(name)
+                    if progress:
+                        progress(f"Extracted {name}", len(found) / len(needed))
+            # tar can stop at its end-of-archive blocks before gzip checks its
+            # trailer. Consume through EOF to detect interrupted downloads.
+            while decoded.read(64 * 1024):
+                pass
+    except (tarfile.TarError, gzip.BadGzipFile, EOFError, zlib.error) as e:
+        raise _InvalidSyslinuxArchive(f"Invalid syslinux tarball: {e}") from e
+
+    missing = needed - found
+    if missing:
+        raise _InvalidSyslinuxArchive(
+            f"Could not find these files in syslinux tarball: "
+            f"{', '.join(sorted(missing))}"
+        )
+
+
 def fetch_syslinux(
     version: str,
     progress: Callable[[str, float], None] | None = None,
@@ -112,53 +177,42 @@ def fetch_syslinux(
     tarball = d / f"syslinux-{version}.tar.gz"
     url = syslinux_tarball_url(version)
 
-    if force or not tarball.is_file():
-        if progress:
-            progress(f"Downloading syslinux {version}...", -1.0)
-        try:
-            _download_to(url, tarball,
-                         label=f"Downloading syslinux {version}...",
-                         progress=progress)
-        except Exception as e:
-            if tarball.exists():
-                tarball.unlink()
-            raise RuntimeError(
-                f"Failed to download syslinux {version} from {url}: {e}"
-            ) from e
-
-    if progress:
-        progress("Extracting syslinux modules...", -1.0)
-
-    needed = set(REQUIRED_BIOS_FILES)
-    found: set[str] = set()
-    with tarfile.open(tarball, "r:gz") as tar:
-        for member in tar.getmembers():
-            if not member.isfile():
-                continue
-            name = Path(member.name).name
-            if name in needed and name not in found:
-                # We want the BIOS variant; member paths look like
-                # syslinux-6.03/bios/com32/menu/menu.c32 etc. The non-bios
-                # versions live under efi32/efi64. Skip those.
-                lower = member.name.lower()
-                if "/efi32/" in lower or "/efi64/" in lower:
-                    continue
-                f = tar.extractfile(member)
-                if f is None:
-                    continue
-                (d / name).write_bytes(f.read())
-                found.add(name)
+    # Use a unique directory on the same filesystem. A killed download never
+    # truncates a previous archive or exposes a new partial archive at its
+    # final name. Its staged files are ignored by the warm-cache check.
+    with tempfile.TemporaryDirectory(prefix=".syslinux-", dir=d) as temporary:
+        staging = Path(temporary)
+        use_cached = not force and _nonempty_file(tarball)
+        if use_cached:
+            try:
+                _extract_modules(tarball, staging, progress)
+            except _InvalidSyslinuxArchive:
+                # An older interrupted or incomplete cache gets one retry.
+                # Do not touch the original until its replacement validates.
+                use_cached = False
                 if progress:
-                    progress(f"Extracted {name}", len(found) / len(needed))
-                if len(found) == len(needed):
-                    break
+                    progress("Cached syslinux archive is incomplete or corrupt; retrying.", -1.0)
 
-    missing = needed - found
-    if missing:
-        raise RuntimeError(
-            f"Could not find these files in syslinux tarball: "
-            f"{', '.join(sorted(missing))}"
-        )
+        if not use_cached:
+            if progress:
+                progress(f"Downloading syslinux {version}...", -1.0)
+            replacement = staging / tarball.name
+            try:
+                _download_to(url, replacement,
+                             label=f"Downloading syslinux {version}...",
+                             progress=progress)
+            except Exception as e:
+                raise RuntimeError(
+                    f"Failed to download syslinux {version} from {url}: {e}"
+                ) from e
+
+            _extract_modules(replacement, staging, progress)
+            replacement.replace(tarball)
+
+        # Do not publish any module before the entire required set validates.
+        # Each individual file is replaced without exposing a partial write.
+        for name in REQUIRED_BIOS_FILES:
+            (staging / name).replace(d / name)
 
     if progress:
         progress("Syslinux ready.", 1.0)
